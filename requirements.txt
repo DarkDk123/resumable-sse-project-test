@@ -1,0 +1,5 @@
+fastapi
+uvicorn
+redis[hiredis]>=5.0.0
+pydantic
+pydantic-settings

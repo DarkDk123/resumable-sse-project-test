@@ -1,0 +1,24 @@
+services:
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    # Remove "--appendonly no" to use default persistence or set "yes"
+    command: ["redis-server", "--appendonly", "yes", "--save", "60 1"] 
+
+  app-service:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - NUM_SHARDS=64
+    depends_on:
+      - redis
+
+volumes:
+  redis_data: {}

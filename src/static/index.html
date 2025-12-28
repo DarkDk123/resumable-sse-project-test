@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Shard SSE Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="space-y-4">
+            <div class="bg-white p-4 rounded shadow">
+                <h2 class="font-bold mb-2">1. Connect</h2>
+                <input id="uid" value="user-1" class="w-full border p-2 mb-2">
+                <button onclick="connect()" class="w-full bg-blue-500 text-white py-2 rounded">Connect SSE</button>
+            </div>
+            <div class="bg-white p-4 rounded shadow">
+                <h2 class="font-bold mb-2">2. Type Message</h2>
+                <textarea id="msg" class="w-full border p-2 mb-2" placeholder="Hello..."></textarea>
+                <button onclick="send()" class="w-full bg-green-500 text-white py-2 rounded">Send JSON</button>
+            </div>
+            <div class="bg-white p-4 rounded shadow">
+                <h2 class="font-bold mb-2">3. Stream File</h2>
+                <input type="file" id="file" class="mb-2 text-sm">
+                <button onclick="stream()" class="w-full bg-purple-500 text-white py-2 rounded">Upload
+                    Line-by-Line</button>
+            </div>
+        </div>
+        <div class="md:col-span-2 bg-black rounded shadow flex flex-col h-[500px]">
+            <div class="p-2 border-b border-gray-800 text-gray-400 text-xs uppercase">Live Stream</div>
+            <div id="log" class="p-4 font-mono text-green-400 overflow-y-auto flex-1 text-sm"></div>
+        </div>
+    </div>
+
+    <script>
+        let es = null;
+        function connect() {
+            if (es) es.close();
+            const uid = document.getElementById('uid').value;
+            es = new EventSource(`/events/${uid}`);
+            es.onmessage = e => {
+                const log = document.getElementById('log');
+                log.innerHTML += `<div class="mb-1"><span class="text-gray-600">[${e.lastEventId}]</span> ${e.data}</div>`;
+                log.scrollTop = log.scrollHeight;
+            };
+        }
+        async function send() {
+            const uid = document.getElementById('uid').value;
+            const val = document.getElementById('msg').value;
+            await fetch(`/chat/${uid}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: val })
+            });
+            document.getElementById('msg').value = '';
+        }
+        async function stream() {
+            const uid = document.getElementById('uid').value;
+            const file = document.getElementById('file').files[0];
+            const reader = file.stream().getReader();
+            const decoder = new TextDecoder();
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                const lines = decoder.decode(value).split('\n');
+                for (let l of lines) {
+                    if (l.trim()) await fetch(`/chat/${uid}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ line: l })
+                    });
+                }
+            }
+        }
+    </script>
+</body>
+
+</html>
